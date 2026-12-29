@@ -629,12 +629,24 @@ body.touch .opts{
 'use strict';
 const $=id=>document.getElementById(id);
 function showRuntimeError(label,err){
-  const msg=(err&&err.message)?err.message:String(err||'Bilinmeyen hata');
-  let d=$('errbar');if(!d){d=document.createElement('div');d.id='errbar';d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:30;background:rgba(120,12,24,.96);color:#fff;padding:9px 12px;border:1px solid rgba(255,255,255,.2);font:12px/1.5 monospace;pointer-events:none;white-space:normal';document.body.appendChild(d);}
-  d.textContent=label+': '+msg;
+  const msg=(err&&err.message)?err.message:String(err||'Unknown error');
+  if(!msg||/^script error\.?$/i.test(msg.trim())||/ResizeObserver loop/i.test(msg)||/NotSupportedError|NotAllowedError|AbortError/i.test(msg)){
+    console.warn(label+' (ignored benign):',msg);return;
+  }
+  console.error(label+':',err||msg);
+  let d=$('errbar');if(!d){d=document.createElement('div');d.id='errbar';d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:30;background:rgba(120,12,24,.94);color:#fff;padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:6px;font:12px/1.4 monospace;pointer-events:auto;white-space:normal;cursor:pointer';d.onclick=()=>d.remove();document.body.appendChild(d);}
+  d.textContent=label+': '+msg+' (tap to dismiss)';
 }
-addEventListener('error',e=>showRuntimeError('ApexGP',e.error||e.message));
-addEventListener('unhandledrejection',e=>showRuntimeError('ApexGP promise',e.reason));
+addEventListener('error',e=>{
+  const msg=String((e&&e.message)||(e&&e.error&&e.error.message)||'');
+  if(!msg||/^script error\.?$/i.test(msg.trim())||/ResizeObserver loop/i.test(msg)){console.warn('Ignored external/benign error:',msg);return;}
+  showRuntimeError('ApexGP',e.error||msg);
+});
+addEventListener('unhandledrejection',e=>{
+  const r=e&&e.reason,msg=String((r&&r.message)||r||'');
+  if(/orientation|NotSupportedError|NotAllowedError|AbortError|script error/i.test(msg)){console.warn('Ignored rejection:',msg);return;}
+  showRuntimeError('ApexGP promise',r);
+});
 if(!window.THREE){$('fail').textContent='Failed to start the 3D engine. Please reload the page.';$('fail').classList.add('on');throw new Error('Three.js missing');}
 const V3=THREE.Vector3, clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, smoothstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}, TAU=Math.PI*2;
 let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
